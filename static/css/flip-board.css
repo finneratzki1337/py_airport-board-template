@@ -1,0 +1,388 @@
+/*
+ * Airport Flip Board CSS Framework
+ * Reusable CSS for split-flap display animations
+ * 
+ * CUSTOMIZATION GUIDE:
+ * ---------------------
+ * Modify CSS variables in :root to customize appearance:
+ * --flip-char-width: Width of each character cell
+ * --flip-char-height: Height of each character cell
+ * --flip-font-size: Size of displayed characters
+ * --flip-font-family: Font family for characters
+ * --flip-text-color: Color of the text
+ * --flip-bg-color: Background color of flip cards
+ * --flip-shadow-color: Shadow color for depth effect
+ * --flip-duration: Animation duration (match with JS)
+ * --flip-gap: Space between characters
+ */
+
+:root {
+    /* Character dimensions */
+    --flip-char-width: 60px;
+    --flip-char-height: 80px;
+    --flip-font-size: 48px;
+    --flip-font-family: 'Courier New', Courier, monospace;
+    
+    /* Colors - easily customizable */
+    --flip-text-color: #ffffff;
+    --flip-bg-color: #2a2a2a;
+    --flip-card-bg: #1a1a1a;
+    --flip-shadow-color: rgba(0, 0, 0, 0.5);
+    --flip-border-color: #3a3a3a;
+    
+    /* Animation settings */
+    --flip-duration: 0.4s;            /* Faster animation */
+    --flip-gap: 4px;
+    
+    /* Board styling */
+    --board-bg-color: #1a1a1a;
+    --board-padding: 40px;
+}
+
+/* Base page styling */
+body {
+    margin: 0;
+    padding: 0;
+    font-family: var(--flip-font-family);
+    background-color: var(--flip-bg-color);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+}
+
+/* Main board container */
+.flip-board-container {
+    background-color: var(--board-bg-color);
+    padding: var(--board-padding);
+    border-radius: 12px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+
+/* Board title */
+.board-title {
+    color: var(--flip-text-color);
+    text-align: center;
+    margin-bottom: 30px;
+    font-size: 24px;
+    letter-spacing: 2px;
+    opacity: 0.8;
+}
+
+/* Row of flip characters */
+.flip-row {
+    display: flex;
+    justify-content: center;
+    gap: var(--flip-gap);
+    margin-bottom: 20px;
+}
+
+/* Individual flip character container */
+.flip-char {
+    position: relative;
+    width: var(--flip-char-width);
+    height: var(--flip-char-height);
+    perspective: 1000px;
+    font-family: var(--flip-font-family);
+    overflow: hidden; /* Clip animation within bounds */
+    border: 1px solid var(--flip-border-color);
+    border-radius: 6px;
+    background-color: var(--flip-card-bg);
+}
+
+/* Border separator line in the middle - always visible */
+.flip-char::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 0;
+    right: 0;
+    height: 1px;
+    background-color: var(--flip-border-color);
+    z-index: 100;
+    pointer-events: none;
+    transform: translateY(-0.5px);
+}
+
+/* The flip card itself */
+.flip-card {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+}
+
+/* Top half of the character (static) */
+.flip-card-top,
+.flip-card-bottom {
+    position: absolute;
+    width: 100%;
+    height: 50%;
+    overflow: hidden;
+    background-color: var(--flip-card-bg);
+    border: none;
+}
+
+.flip-card-top {
+    top: 0;
+    border-radius: 6px 6px 0 0;
+    overflow: hidden;
+    z-index: 11;
+}
+
+.flip-card-bottom {
+    bottom: 0;
+    border-radius: 0 0 6px 6px;
+    overflow: hidden;
+    z-index: 11;
+}
+
+/* Mask to block animation below the bottom half */
+.flip-card-bottom::after {
+    content: '';
+    position: absolute;
+    top: 100%;
+    left: -10%;
+    right: -10%;
+    width: 120%;
+    height: 200%;
+    background-color: var(--flip-card-bg);
+    z-index: 5;
+    pointer-events: none;
+}
+
+/* Character display */
+.flip-char-content {
+    position: absolute;
+    width: 100%;
+    height: 200%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: var(--flip-font-size);
+    font-weight: bold;
+    color: var(--flip-text-color);
+    user-select: none;
+}
+
+/* Top half positioning */
+.flip-card-top .flip-char-content {
+    top: 0;
+}
+
+/* Bottom half positioning */
+.flip-card-bottom .flip-char-content {
+    bottom: 0;
+}
+
+/* Flipping top half (animates) */
+.flip-card-top-flip {
+    position: absolute;
+    top: 0;
+    width: 100%;
+    height: 50%;
+    overflow: hidden;
+    background-color: var(--flip-card-bg);
+    border: none;
+    border-radius: 6px 6px 0 0;
+    transform-origin: bottom;
+    transform-style: preserve-3d;
+    backface-visibility: hidden;
+    z-index: 2;
+    clip-path: inset(0 0 0 0);
+    max-height: 50%;
+}
+
+/* Flipping bottom half (reveals) */
+.flip-card-bottom-flip {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    height: 50%;
+    overflow: hidden;
+    background-color: var(--flip-card-bg);
+    border: none;
+    border-radius: 0 0 6px 6px;
+    z-index: 1;
+    opacity: 0;
+}
+
+/* Flip animation */
+.flip-card-top-flip.flipping {
+    animation: flipDown var(--flip-duration) ease-in-out;
+}
+
+.flip-card-bottom-flip.flipping {
+    animation: fadeIn var(--flip-duration) ease-in-out;
+}
+
+/* Hide static elements during blank moment */
+.flip-char.animating .flip-card-top {
+    animation: hideTop var(--flip-duration) ease-in-out;
+}
+
+.flip-char.animating .flip-card-bottom {
+    animation: hideBottom var(--flip-duration) ease-in-out;
+}
+
+@keyframes hideTop {
+    0% {
+        opacity: 1;
+    }
+    29% {
+        opacity: 1;
+    }
+    30% {
+        opacity: 0;
+    }
+    67.5% {
+        opacity: 0;
+    }
+    68% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+@keyframes hideBottom {
+    0% {
+        opacity: 1;
+    }
+    29% {
+        opacity: 1;
+    }
+    30% {
+        opacity: 0;
+    }
+    67.5% {
+        opacity: 0;
+    }
+    68% {
+        opacity: 1;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+@keyframes flipDown {
+    0% {
+        transform: rotateX(0deg);
+        opacity: 1;
+    }
+    25% {
+        opacity: 1;
+        transform: rotateX(-70deg);
+    }
+    30% {
+        opacity: 0;
+        transform: rotateX(-90deg);
+    }
+    67.5% {
+        opacity: 0;
+        transform: rotateX(-90deg);
+    }
+    100% {
+        transform: rotateX(-90deg);
+        opacity: 0;
+    }
+}
+
+@keyframes fadeIn {
+    0% {
+        opacity: 0;
+    }
+    30% {
+        opacity: 0;
+    }
+    67.5% {
+        opacity: 0;
+    }
+    80% {
+        opacity: 0.5;
+    }
+    100% {
+        opacity: 1;
+    }
+}
+
+/* Colon separator for time display */
+.flip-separator {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--flip-text-color);
+    font-size: var(--flip-font-size);
+    font-weight: bold;
+    width: 20px;
+    opacity: 0.8;
+}
+
+/* Label for sections */
+.flip-label {
+    color: var(--flip-text-color);
+    text-align: center;
+    margin-top: 10px;
+    font-size: 14px;
+    letter-spacing: 1px;
+    opacity: 0.6;
+    text-transform: uppercase;
+}
+
+/* Group container for labeled sections */
+.flip-group {
+    display: inline-block;
+    margin: 0 10px;
+}
+
+/* Shadow effect for depth */
+.flip-card-top::after,
+.flip-card-bottom::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(to bottom, 
+        rgba(0, 0, 0, 0.3), 
+        rgba(0, 0, 0, 0));
+}
+
+.flip-card-top::after {
+    bottom: 0;
+}
+
+.flip-card-bottom::before {
+    top: 0;
+    background: linear-gradient(to top, 
+        rgba(0, 0, 0, 0.3), 
+        rgba(0, 0, 0, 0));
+}
+
+/* Responsive design */
+@media (max-width: 768px) {
+    :root {
+        --flip-char-width: 40px;
+        --flip-char-height: 60px;
+        --flip-font-size: 32px;
+        --board-padding: 20px;
+    }
+    
+    .board-title {
+        font-size: 18px;
+    }
+}
+
+/* Animation state classes */
+.flip-char.animating .flip-card-top-flip,
+.flip-char.animating .flip-card-bottom-flip {
+    pointer-events: none;
+}
+
+/* Smooth transitions */
+* {
+    box-sizing: border-box;
+}

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ config.title }}</title>
+    
+    <!-- Flip Board CSS Framework -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/flip-board.css') }}">
+    
+    <style>
+        /* Custom styling - can be modified via Flask config */
+        :root {
+            --flip-text-color: {{ config.font_color }};
+            --flip-bg-color: {{ config.background_color }};
+            --board-bg-color: {{ config.board_background }};
+            --flip-duration: {{ config.flip_duration / 1000 }}s;
+        }
+        
+        body {
+            font-family: {{ config.font_family }};
+        }
+    </style>
+</head>
+<body>
+    <div class="flip-board-container">
+        <h1 class="board-title">{{ config.title }}</h1>
+        
+        <!-- Current Time Display -->
+        <div id="time-display"></div>
+        
+        <!-- Optional: Add more displays here -->
+        <!-- Example for future use:
+        <div id="custom-display" class="flip-row" style="margin-top: 30px;"></div>
+        -->
+    </div>
+
+    <!-- Flip Board JavaScript Framework -->
+    <script src="{{ url_for('static', filename='js/flip-board.js') }}"></script>
+    
+    <script>
+        // Initialize the flip board
+        const board = new FlipBoard({
+            flipDuration: {{ config.flip_duration }}
+        });
+
+        // Get the time display container
+        const timeContainer = document.getElementById('time-display');
+        
+        // Create the time display
+        const timeDisplay = board.createTimeDisplay('00:00:00');
+        timeContainer.appendChild(timeDisplay);
+
+        // Start automatic time updates
+        let updateInterval = board.startTimeUpdates(
+            timeDisplay, 
+            {{ config.update_interval }},
+            '/api/time'
+        );
+
+        // Clean up on page unload
+        window.addEventListener('beforeunload', () => {
+            board.stopUpdates(updateInterval);
+        });
+
+        // Example: How to add custom text display (commented out for MVP)
+        /*
+        const customContainer = document.getElementById('custom-display');
+        const customDisplay = board.createTextDisplay('HELLO WORLD', 'Custom Message');
+        customContainer.appendChild(customDisplay);
+        
+        // Update custom text after 3 seconds
+        setTimeout(() => {
+            board.updateTextDisplay(customDisplay, 'WELCOME');
+        }, 3000);
+        */
+    </script>
+</body>
+</html>

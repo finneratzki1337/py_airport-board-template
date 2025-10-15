@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ config.title }}</title>
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/flip-board.css') }}">
+
+    <style>
+        :root {
+            /* The following Jinja variables are evaluated at runtime. */
+            --flip-text-color: {{ config.font_color }};
+            --flip-bg-color: {{ config.background_color }};
+            --board-bg-color: {{ config.board_background }};
+            --flip-duration: {{ (config.flip_duration / 1000) | round(3) }}s;
+
+            /* Dense grid characters */
+            --flip-char-width: 22px;
+            --flip-char-height: 32px;
+            --flip-font-size: 18px;
+            --flip-gap: 0px;
+        }
+
+        body {
+            margin: 0;
+            background-color: #1a1a1a;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        .board-container {
+            background-color: #0a0a0a;
+            padding: 0;
+            width: 1320px; /* 60 chars * 22px */
+            border: 3px solid #333;
+            box-shadow: 0 0 30px rgba(0,0,0,0.8);
+        }
+
+        /* Grid row - every line is characters */
+        .grid-row {
+            display: flex;
+            gap: 0;
+            height: 32px;
+            line-height: 32px;
+        }
+
+        /* No gaps, solid grid */
+        .row-section {
+            display: flex;
+            gap: 0;
+            flex-shrink: 0;
+        }
+
+        /* Label cells styled like flip chars but static */
+        .label-cell {
+            background: linear-gradient(180deg, #1a1a1a 0%, #1a1a1a 49%, #0d0d0d 50%, #0d0d0d 100%);
+            border: 1px solid #222;
+            color: #ffaa00;
+            font-size: 13px;
+            font-weight: bold;
+            letter-spacing: 1px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-transform: uppercase;
+            height: 32px;
+            box-sizing: border-box;
+            flex-shrink: 0;
+        }
+
+        /* Separator bars */
+        .separator-row { height: 2px; background: #ffaa00; }
+        .section-separator { height: 1px; background: #444; }
+    </style>
+</head>
+<body data-font-family="{{ config.font_family }}">
+    <div class="board-container" data-flip-duration="{{ config.flip_duration }}">
+        <!-- TIME ROW: label(5) + time(8) + spacer(47) = 60 chars -->
+        <div class="grid-row">
+            <div class="label-cell" style="width: 110px;">TIME</div>
+            <div class="row-section" style="width: 176px;" id="time-row"></div>
+            <div class="row-section" style="width: 1034px;" id="time-spacer"></div>
+        </div>
+
+        <div class="section-separator"></div>
+
+        <!-- WEATHER TODAY: label(11) + temp(14) + label(11) + cond(24) -->
+        <div class="grid-row">
+            <div class="label-cell" style="width: 242px;">TODAY</div>
+            <div class="row-section" style="width: 308px;" id="today-temp"></div>
+            <div class="label-cell" style="width: 242px;">CONDITION</div>
+            <div class="row-section" style="width: 528px;" id="today-condition"></div>
+        </div>
+        <!-- WEATHER TOMORROW: label(11) + h/l(14) + label(11) + cond(24) -->
+        <div class="grid-row">
+            <div class="label-cell" style="width: 242px;">TOMORROW</div>
+            <div class="row-section" style="width: 308px;" id="tomorrow-hilo"></div>
+            <div class="label-cell" style="width: 242px;">CONDITION</div>
+            <div class="row-section" style="width: 528px;" id="tomorrow-condition"></div>
+        </div>
+
+        <div class="section-separator"></div>
+
+        <!-- BUS DEPARTURES: 4 rows -->
+        <div id="bus-rows"></div>
+
+        <div class="section-separator"></div>
+
+        <!-- MESSAGE: label(10) + text(50) -->
+        <div class="grid-row">
+            <div class="label-cell" style="width: 220px;">INFORMATION</div>
+            <div class="row-section" style="width: 1100px;" id="message-display"></div>
+        </div>
+    </div>
+
+    <script src="{{ url_for('static', filename='js/flip-board.js') }}"></script>
+    <script>
+    // Apply configured font to body to avoid CSS/Jinja lint noise
+    document.body.style.fontFamily = document.body.dataset.fontFamily || 'Arial, sans-serif';
+    const flipDuration = parseInt(document.querySelector('.board-container').dataset.flipDuration, 10) || 400;
+        const board = new FlipBoard({ flipDuration });
+
+        // Helpers
+        function createCharArray(container, count) {
+            const arr = [];
+            for (let i = 0; i < count; i++) {
+                const el = board.createFlipChar(' ');
+                container.appendChild(el);
+                arr.push(el);
+            }
+            return arr;
+        }
+        function updateCharArray(chars, text) {
+            const s = (text || '').toString().toUpperCase().padEnd(chars.length, ' ').slice(0, chars.length);
+            for (let i = 0; i < chars.length; i++) board.updateChar(chars[i], s[i]);
+        }
+
+        // TIME with seconds (8 chars HH:MM:SS) with clock-synced updates
+        const timeRow = document.getElementById('time-row');
+        const timeChars = createCharArray(timeRow, 8);
+        // fill spacer boxes
+        const timeSpacer = document.getElementById('time-spacer');
+        createCharArray(timeSpacer, 47);
+
+        async function fetchTimeOnce() {
+            try {
+                const res = await fetch('/api/time');
+                const data = await res.json();
+                updateCharArray(timeChars, data.time);
+            } catch (e) {
+                const d = new Date();
+                const hh = String(d.getHours()).padStart(2, '0');
+                const mm = String(d.getMinutes()).padStart(2, '0');
+                const ss = String(d.getSeconds()).padStart(2, '0');
+                updateCharArray(timeChars, `${hh}:${mm}:${ss}`);
+            }
+        }
+        // Lead time before the second changes so blank moment aligns
+    const animationLead = flipDuration * 0.30; // ms
+        (function startClock() {
+            // initial fetch
+            fetchTimeOnce();
+            const tick = () => fetchTimeOnce();
+            const align = () => {
+                const now = new Date();
+                const msUntilNextSec = 1000 - now.getMilliseconds();
+                const delay = Math.max(0, msUntilNextSec - animationLead);
+                setTimeout(() => {
+                    tick();
+                    setInterval(tick, 1000);
+                }, delay);
+            };
+            align();
+        })();
+
+        // WEATHER TODAY
+        const todayTempChars = createCharArray(document.getElementById('today-temp'), 14);
+        const todayConditionChars = createCharArray(document.getElementById('today-condition'), 24);
+        async function updateToday() {
+            try {
+                const res = await fetch('/api/weather/current');
+                const d = await res.json();
+                updateCharArray(todayTempChars, d.temperature + ' DEG C');
+                updateCharArray(todayConditionChars, d.condition);
+            } catch (e) {
+                updateCharArray(todayTempChars, '27 DEG C');
+                updateCharArray(todayConditionChars, 'CLEAR');
+            }
+        }
+        updateToday();
+        setInterval(updateToday, 30000);
+
+        // WEATHER TOMORROW
+        const tomorrowHiLoChars = createCharArray(document.getElementById('tomorrow-hilo'), 14);
+        const tomorrowCondChars = createCharArray(document.getElementById('tomorrow-condition'), 24);
+        async function updateTomorrow() {
+            try {
+                const res = await fetch('/api/weather/tomorrow');
+                const d = await res.json();
+                updateCharArray(tomorrowHiLoChars, d.high + 'C / ' + d.low + 'C');
+                updateCharArray(tomorrowCondChars, d.condition);
+            } catch (e) {
+                updateCharArray(tomorrowHiLoChars, '35C / 24C');
+                updateCharArray(tomorrowCondChars, 'SUNNY');
+            }
+        }
+        updateTomorrow();
+        setInterval(updateTomorrow, 60000);
+
+        // BUS DEPARTURES (4 rows): ROUTE(9) | ROUTE_NO(6) | TO(4) | DEST(30) | TIME(11)
+        const busRowsContainer = document.getElementById('bus-rows');
+        const busRows = [];
+        for (let i = 0; i < 4; i++) {
+            const row = document.createElement('div');
+            row.className = 'grid-row';
+            const label = document.createElement('div');
+            label.className = 'label-cell';
+            label.style.width = '198px';
+            label.textContent = 'ROUTE ' + (i + 1);
+
+            const routeSec = document.createElement('div');
+            routeSec.className = 'row-section';
+            routeSec.style.width = '132px';
+            const routeChars = createCharArray(routeSec, 6);
+
+            const toLabel = document.createElement('div');
+            toLabel.className = 'label-cell';
+            toLabel.style.width = '88px';
+            toLabel.textContent = 'TO';
+
+            const destSec = document.createElement('div');
+            destSec.className = 'row-section';
+            destSec.style.width = '660px';
+            const destChars = createCharArray(destSec, 30);
+
+            const timeSec = document.createElement('div');
+            timeSec.className = 'row-section';
+            timeSec.style.width = '242px';
+            const minsChars = createCharArray(timeSec, 11);
+
+            row.appendChild(label);
+            row.appendChild(routeSec);
+            row.appendChild(toLabel);
+            row.appendChild(destSec);
+            row.appendChild(timeSec);
+            busRowsContainer.appendChild(row);
+
+            busRows.push({ route: routeChars, dest: destChars, mins: minsChars });
+        }
+        async function updateBuses() {
+            try {
+                const res = await fetch('/api/buses');
+                const data = await res.json();
+                data.buses.forEach((b, i) => {
+                    if (!busRows[i]) return;
+                    updateCharArray(busRows[i].route, b.route);
+                    updateCharArray(busRows[i].dest, b.destination);
+                    updateCharArray(busRows[i].mins, (b.time + ' MINUTES'));
+                });
+                for (let i = data.buses.length; i < busRows.length; i++) {
+                    updateCharArray(busRows[i].route, '');
+                    updateCharArray(busRows[i].dest, '');
+                    updateCharArray(busRows[i].mins, '');
+                }
+            } catch (e) {
+                const demo = [
+                    {route:'30X', dest:'MONG KOK', time:'21'},
+                    {route:'12', dest:'TST', time:'19'},
+                    {route:'1A', dest:'CAUSEWAY BAY', time:'3'},
+                    {route:'1A', dest:'CENTRAL', time:'10'}
+                ];
+                demo.forEach((b, i) => {
+                    updateCharArray(busRows[i].route, b.route);
+                    updateCharArray(busRows[i].dest, b.dest);
+                    updateCharArray(busRows[i].mins, b.time + ' MINUTES');
+                });
+            }
+        }
+        updateBuses();
+        setInterval(updateBuses, 15000);
+
+        // MESSAGE 50 chars
+        const messageChars = createCharArray(document.getElementById('message-display'), 50);
+        async function updateMessage() {
+            try {
+                const res = await fetch('/api/message');
+                const d = await res.json();
+                const text = (d.text || '').padEnd(50, ' ').slice(0, 50);
+                for (let i = 0; i < 50; i++) setTimeout(() => board.updateChar(messageChars[i], text[i]), i * 15);
+            } catch (e) {
+                const text = 'NEXT MAINTENANCE SCHEDULED FOR SUNDAY 2AM TO 4AM';
+                const s = text.padEnd(50, ' ').slice(0, 50);
+                for (let i = 0; i < 50; i++) setTimeout(() => board.updateChar(messageChars[i], s[i]), i * 15);
+            }
+        }
+        updateMessage();
+        setInterval(updateMessage, 10000);
+    </script>
+</body>
+</html>
