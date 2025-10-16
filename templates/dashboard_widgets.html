@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{ config.title }} — Widgets</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/flip-board.css') }}" />
+  <style>
+    :root {
+      --flip-text-color: {{ config.font_color }};
+      --flip-bg-color: {{ config.background_color }};
+      --board-bg-color: {{ config.board_background }};
+      --flip-duration: {{ (config.flip_duration / 1000) | round(3) }}s;
+      /* Compact sizing */
+      --flip-char-width: 20px;
+      --flip-char-height: 28px;
+      --flip-font-size: 16px;
+      --flip-gap: 0;
+      /* Soften contours */
+      --flip-border-color: #1e1e1e;
+      --flip-card-bg: #101010;
+      --flip-shadow-color: rgba(0,0,0,0.35);
+    }
+    html, body { height: 100%; }
+    body { background: #0b0b0b; margin: 0; padding: 12px; display: flex; justify-content: center; overflow-y: auto; }
+    .canvas { width: 1320px; }
+    /* Title bar */
+    .titlebar { display: flex; justify-content: space-between; align-items: baseline; padding: 6px 6px; background: #0f0f0f; border: 1px solid #2b2b2b; margin-bottom: 6px; }
+    .page-title { color: #ffaa00; font-size: 15px; letter-spacing: 2px; text-transform: uppercase; font-weight: 600; }
+    .page-date { color: #c6982b; font-size: 12px; letter-spacing: 1.6px; text-transform: uppercase; opacity: 0.95; }
+    .grid { display: grid; grid-template-columns: 660px 660px; gap: 6px; }
+    .widget { border: 1px solid #2b2b2b; background: #0f0f0f; padding: 4px; }
+    .heading { color: #ffaa00; font-size: 11px; letter-spacing: 1.4px; text-transform: uppercase; margin-bottom: 3px; }
+    .row { display: flex; gap: 0; height: 28px; }
+    .label { background: #111; color: #ffaa00; border: 1px solid #222; display: flex; align-items: center; justify-content: center; width: 160px; }
+    .section { display: flex; gap: 0; width: 500px; }
+    .bar { height: 1px; background: #333; margin: 4px 0; }
+
+    /* Flip element contour softening (local overrides) */
+    .section .flip-char { border-radius: 3px; border-color: var(--flip-border-color); }
+    .section .flip-card-top,
+    .section .flip-card-bottom,
+    .section .flip-card-top-flip,
+    .section .flip-card-bottom-flip { border-radius: 3px; }
+    .section .flip-char::before { background-color: var(--flip-border-color); opacity: 0.9; }
+    .section .flip-card-top::after { background: linear-gradient(to bottom, rgba(0,0,0,0.18), rgba(0,0,0,0)); }
+    .section .flip-card-bottom::before { background: linear-gradient(to top, rgba(0,0,0,0.18), rgba(0,0,0,0)); }
+  </style>
+</head>
+<body data-font-family="{{ config.font_family }}" data-flip-duration="{{ config.flip_duration }}">
+  <div class="canvas">
+    <div class="titlebar">
+      <div class="page-title">Information Board</div>
+      <div class="page-date" id="page-date">—</div>
+    </div>
+    <div class="grid">
+      <!-- Widget: Next 3 buses -->
+      <div class="widget" id="w-buses">
+        <div class="heading">Next 3 Buses</div>
+        <div class="row"><div class="label">ROUTE</div><div class="section" id="bus1"></div></div>
+        <div class="row"><div class="label">ROUTE</div><div class="section" id="bus2"></div></div>
+        <div class="row"><div class="label">ROUTE</div><div class="section" id="bus3"></div></div>
+      </div>
+
+      <!-- Widget: Time -->
+      <div class="widget" id="w-time">
+        <div class="heading">Current Time</div>
+        <div class="row"><div class="label">TIME</div><div class="section" id="time"></div></div>
+      </div>
+
+      <!-- Widget: Weather -->
+      <div class="widget" id="w-weather">
+        <div class="heading">Weather — Hong Kong</div>
+        <div class="row"><div class="label">TEMP</div><div class="section" id="w-temp"></div></div>
+        <div class="row"><div class="label">COND</div><div class="section" id="w-cond"></div></div>
+        <div class="row"><div class="label">HUMID</div><div class="section" id="w-hum"></div></div>
+      </div>
+
+      <!-- Widget: 50-word sentence -->
+      <div class="widget" id="w-sentence">
+        <div class="heading">Information</div>
+        <div class="row"><div class="label">TEXT</div><div class="section" id="w-words1"></div></div>
+        <div class="row"><div class="label">TEXT</div><div class="section" id="w-words2"></div></div>
+        <div class="row"><div class="label">TEXT</div><div class="section" id="w-words3"></div></div>
+      </div>
+
+      <!-- Widget: Shopping list (10 items) -->
+      <div class="widget" id="w-shopping">
+        <div class="heading">Shopping List</div>
+        <div class="row"><div class="label">1</div><div class="section" id="s1"></div></div>
+        <div class="row"><div class="label">2</div><div class="section" id="s2"></div></div>
+        <div class="row"><div class="label">3</div><div class="section" id="s3"></div></div>
+        <div class="row"><div class="label">4</div><div class="section" id="s4"></div></div>
+        <div class="row"><div class="label">5</div><div class="section" id="s5"></div></div>
+        <div class="row"><div class="label">6</div><div class="section" id="s6"></div></div>
+        <div class="row"><div class="label">7</div><div class="section" id="s7"></div></div>
+        <div class="row"><div class="label">8</div><div class="section" id="s8"></div></div>
+        <div class="row"><div class="label">9</div><div class="section" id="s9"></div></div>
+        <div class="row"><div class="label">10</div><div class="section" id="s10"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="{{ url_for('static', filename='js/flip-board.js') }}"></script>
+  <script>
+    // Apply configured font
+    document.body.style.fontFamily = document.body.dataset.fontFamily || 'Arial, sans-serif';
+    const board = new FlipBoard({ flipDuration: parseInt(document.body.dataset.flipDuration || '400', 10) });
+
+    // Header date (e.g., WED 15 OCT 2025)
+    (function setHeaderDate(){
+      const el = document.getElementById('page-date');
+      if(!el) return;
+      const d = new Date();
+      const dow = ['SUN','MON','TUE','WED','THU','FRI','SAT'][d.getDay()];
+      const mon = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'][d.getMonth()];
+      const day = String(d.getDate()).padStart(2,'0');
+      const year = d.getFullYear();
+      el.textContent = `${dow} ${day} ${mon} ${year}`;
+    })();
+
+    function createChars(el, count) {
+      const arr = [];
+      for (let i = 0; i < count; i++) { const c = board.createFlipChar(' '); el.appendChild(c); arr.push(c); }
+      return arr;
+    }
+    function setText(chars, text) {
+      const s = (text || '').toUpperCase().padEnd(chars.length, ' ').slice(0, chars.length);
+      for (let i = 0; i < chars.length; i++) board.updateChar(chars[i], s[i]);
+    }
+
+  // Grid rules per row (column 660px; label 160px; section 500px => 25 chars at 20px)
+  const ROW_CHARS = 25; // 25 * 20px = 500px
+
+    // Buses (3 rows)
+    const b1 = createChars(document.getElementById('bus1'), ROW_CHARS);
+    const b2 = createChars(document.getElementById('bus2'), ROW_CHARS);
+    const b3 = createChars(document.getElementById('bus3'), ROW_CHARS);
+    async function updateBuses() {
+      try {
+        const r = await fetch('/api/buses');
+        const d = await r.json();
+        const rows = [b1, b2, b3];
+        d.buses.slice(0,3).forEach((bus, i) => setText(rows[i], `${bus.route} TO ${bus.destination}  ${bus.time} MIN`));
+      } catch {
+        setText(b1, '30X TO MONG KOK   9 MIN');
+        setText(b2, '12 TO TST        12 MIN');
+        setText(b3, '1A TO CENTRAL     3 MIN');
+      }
+    }
+    updateBuses(); setInterval(updateBuses, 15000);
+
+    // Time (HH:MM:SS -> 8 chars; we fill remaining with spaces)
+    const tchars = createChars(document.getElementById('time'), ROW_CHARS);
+    async function tickTime() {
+      try {
+        const r = await fetch('/api/time');
+        const d = await r.json();
+        setText(tchars, d.time);
+      } catch {
+        const n = new Date();
+        setText(tchars, n.toTimeString().slice(0,8));
+      }
+    }
+    // Sync to second
+    (function syncClock(){
+      tickTime();
+      const lead = parseInt(document.body.dataset.flipDuration || '400', 10) * 0.30;
+      const schedule = () => {
+        const now = new Date();
+        const delta = Math.max(0, 1000 - now.getMilliseconds() - lead);
+        setTimeout(() => { tickTime(); setInterval(tickTime, 1000); }, delta);
+      };
+      schedule();
+    })();
+
+    // Weather
+    const wtemp = createChars(document.getElementById('w-temp'), ROW_CHARS);
+    const wcond = createChars(document.getElementById('w-cond'), ROW_CHARS);
+    const whum  = createChars(document.getElementById('w-hum'),  ROW_CHARS);
+    async function updateWeather(){
+      try{
+        const r = await fetch('/api/weather/current');
+        const d = await r.json();
+        setText(wtemp, `${d.temperature}°C`);
+        setText(wcond, d.condition);
+        setText(whum, `${d.humidity}%`);
+      }catch{
+        setText(wtemp, '27°C'); setText(wcond, 'CLEAR'); setText(whum, '72%');
+      }
+    }
+    updateWeather(); setInterval(updateWeather, 30000);
+
+    // 50-word sentence displayed across three static lines
+    const sword1 = createChars(document.getElementById('w-words1'), ROW_CHARS);
+    const sword2 = createChars(document.getElementById('w-words2'), ROW_CHARS);
+    const sword3 = createChars(document.getElementById('w-words3'), ROW_CHARS);
+    let sentence = '';
+    async function loadSentence(){
+      try{
+        const r = await fetch('/api/sentence50');
+        const d = await r.json();
+        sentence = d.text.replace(/\s+/g,' ').trim();
+      }catch{
+        sentence = 'NEXT MAINTENANCE SCHEDULED FOR SUNDAY TWO AM TO FOUR AM PLEASE STAND CLEAR OF THE YELLOW LINE THANK YOU';
+      }
+    }
+    function wrapLines(text, width, lines){
+      const words = text.split(' ');
+      const out = [];
+      let line = '';
+      for(const w of words){
+        const add = (line ? ' ' : '') + w;
+        if((line + add).length <= width){ line += (line ? ' ' : '') + w; }
+        else { out.push(line.padEnd(width, ' ')); line = w; if(out.length === lines-1) break; }
+      }
+      if(out.length < lines) out.push(line.padEnd(width, ' '));
+      while(out.length < lines) out.push(''.padEnd(width, ' '));
+      return out.slice(0, lines);
+    }
+    async function updateSentence(){
+      if(!sentence) await loadSentence();
+      const [l1,l2,l3] = wrapLines(sentence, ROW_CHARS, 3);
+      setText(sword1, l1); setText(sword2, l2); setText(sword3, l3);
+    }
+    (async ()=>{ await loadSentence(); await updateSentence(); setInterval(()=>{ loadSentence().then(updateSentence); }, 30000); })();
+
+    // Shopping list (10 items)
+    const srows = Array.from({length:10}, (_,i)=> createChars(document.getElementById('s'+(i+1)), ROW_CHARS));
+    async function updateShopping(){
+      try{
+        const r = await fetch('/api/shoppinglist');
+        const d = await r.json();
+        d.items.forEach((it, i)=> srows[i] && setText(srows[i], it));
+      }catch{
+        const demo = ['RICE 5KG','SOY SAUCE','NOODLES','EGGS DOZEN','MILK 2L','COFFEE BEANS','TEA BAGS','FRUIT MIX','VEGETABLES','BISCUITS'];
+        demo.forEach((it, i)=> srows[i] && setText(srows[i], it));
+      }
+    }
+    updateShopping(); setInterval(updateShopping, 60000);
+  </script>
+</body>
+</html>

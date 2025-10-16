@@ -32,11 +32,31 @@ SCROLL_MESSAGES = [
     'NEXT MAINTENANCE SCHEDULED FOR SUNDAY 2AM TO 4AM'
 ]
 
+# Sentence word bank for 50-word sentence
+WORDS = (
+    "hong kong harbour skyline neon tram star ferry city lights "
+    "temple street market night snack dim sum egg waffle victoria peak "
+    "kowloon island mtr station platform journey traveller umbrella typhoon "
+    "harbourfront promenade ferry pier sunrise sunset skyline reflections "
+    "lantern festival dragon dance lion drums festival crowd"
+).split()
+
+SHOP_ITEMS = [
+    'RICE 5KG', 'SOY SAUCE', 'NOODLES', 'EGGS DOZEN', 'MILK 2L',
+    'COFFEE BEANS', 'TEA BAGS', 'FRUIT MIX', 'VEGETABLES', 'BISCUITS'
+]
+
 
 @app.route('/')
 def index():
     """Render the dashboard"""
     return render_template('dashboard_demo.html', config=CONFIG)
+
+
+@app.route('/widgets')
+def widgets():
+    """Render the compact widget dashboard"""
+    return render_template('dashboard_widgets.html', config=CONFIG)
 
 
 @app.route('/api/time')
@@ -93,6 +113,22 @@ def get_message():
     return jsonify({
         'text': SCROLL_MESSAGES[index]
     })
+
+
+@app.route('/api/sentence50')
+def sentence_fifty():
+    """Return a sentence with 50 words from WORDS pool"""
+    random.seed(int(datetime.now().timestamp()) // 10)
+    words = [random.choice(WORDS) for _ in range(50)]
+    return jsonify({'text': ' '.join(words).upper()})
+
+
+@app.route('/api/shoppinglist')
+def shopping_list():
+    """Return 10 shopping list items"""
+    items = SHOP_ITEMS.copy()
+    random.shuffle(items)
+    return jsonify({'items': items[:10]})
 
 
 if __name__ == '__main__':
